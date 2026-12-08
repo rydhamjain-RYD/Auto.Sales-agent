@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Auto.Sales</title>
+  <link rel="stylesheet" href="/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">A</span> Auto.Sales <small id="biz"></small></div>
+    <div class="top-actions">
+      <span id="ai-badge" class="badge">AI…</span>
+      <span id="file-badge" class="badge">Files…</span>
+      <button id="btn-connect" class="ghost">🧩 Skills &amp; Connectors</button>
+      <button id="btn-inventory" class="ghost">📦 Inventory</button>
+      <button id="btn-reset" class="ghost danger" title="Delete all chats and start fresh">↺ Reset demo</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-pane="list" class="active">Chats</button>
+    <button data-pane="buyer">Buyer chat</button>
+    <button data-pane="owner">Owner</button>
+  </nav>
+
+  <main class="app" data-show="list">
+    <!-- Chat list -->
+    <section class="pane list">
+      <div class="pane-head">
+        <strong>Chats</strong>
+        <button id="btn-new" class="round" title="New buyer chat">＋</button>
+      </div>
+      <div class="search"><input id="search" placeholder="Search or start new chat"></div>
+      <ul id="chat-list"></ul>
+      <p class="hint">You type as the <b>buyer</b> in the middle and as the <b>owner</b> on the right. Auto.Sales replies to both.</p>
+    </section>
+
+    <!-- Buyer conversation -->
+    <section class="pane buyer">
+      <div class="pane-head chat-head">
+        <div class="avatar" id="buyer-avatar">?</div>
+        <div class="who"><strong id="buyer-name">Select a chat</strong><small id="buyer-sub"></small></div>
+        <button id="btn-resume" class="ghost hidden">▶ Resume Auto.Sales</button>
+      </div>
+      <div class="messages wallpaper" id="buyer-messages"><div class="empty">Pick a buyer on the left, or create one with ＋</div></div>
+      <div class="chips" id="chips"></div>
+      <form class="composer" id="buyer-form">
+        <select id="buyer-as" title="Who is typing">
+          <option value="buyer">as Buyer</option>
+          <option value="owner">as Owner</option>
+        </select>
+        <input id="buyer-input" placeholder="Type a message" autocomplete="off">
+        <button class="send" title="Send">➤</button>
+      </form>
+    </section>
+
+    <!-- Owner (Auto.Sales Admin) -->
+    <section class="pane owner">
+      <div class="pane-head chat-head owner-head">
+        <div class="avatar owner-av">★</div>
+        <div class="who"><strong>Auto.Sales Admin</strong><small>Owner: approvals, alerts, orders</small></div>
+      </div>
+      <div class="messages wallpaper" id="owner-messages"></div>
+      <form class="composer" id="owner-form">
+        <input id="owner-input" placeholder="Ask: stock airdopes · price jbl go 3" autocomplete="off">
+        <button class="send" title="Send">➤</button>
+      </form>
+    </section>
+  </main>
+
+  <!-- New buyer -->
+  <dialog id="dlg-new">
+    <form method="dialog" id="new-form">
+      <h3>New buyer chat</h3>
+      <label>Contact name<input name="name" required maxlength="60" placeholder="e.g. Amit Shah"></label>
+      <label>Business name<input name="company" maxlength="80" placeholder="e.g. Shah Electronics"></label>
+      <menu><button value="cancel" formnovalidate class="ghost">Cancel</button><button value="ok" class="primary">Start chat</button></menu>
+    </form>
+  </dialog>
+
+  <!-- Inventory -->
+  <dialog id="dlg-inv" class="wide">
+    <div class="dlg-head"><h3>📦 Live inventory <small>read from your Stock List and Price List</small></h3><button class="ghost" id="inv-close">✕</button></div>
+    <div id="inv-body"></div>
+  </dialog>
+
+  <!-- Skills & Connectors -->
+  <dialog id="dlg-conn" class="wide">
+    <div class="dlg-head"><h3>🧩 Skills &amp; Connectors <small>what Auto.Sales can do, and what it is connected to</small></h3><button class="ghost" id="conn-close">✕</button></div>
+    <div class="conn-tabs"><button data-ct="connectors" class="active">Connectors</button><button data-ct="skills">Skills</button></div>
+    <div id="conn-body"></div>
+  </dialog>
+
+  <script src="/app.js" type="module"></script>
+  <script src="/connect.js" type="module"></script>
+</body>
+</html>

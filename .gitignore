@@ -1,0 +1,7 @@
+node_modules/
+.env
+data/*.db*
+# owner's business data stays on this PC (contains unit costs)
+data/stock-list.xlsx
+data/price-list.xlsx
+data/exports/

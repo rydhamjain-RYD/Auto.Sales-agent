@@ -1,0 +1,43 @@
+{
+  "business": {
+    "name": "RJ Enterprises",
+    "tagline": "Consumer electronics wholesale",
+    "phone": "",
+    "address": "",
+    "gstin": "",
+    "facts": []
+  },
+  "moq": {
+    "default": 1,
+    "bySku": {}
+  },
+  "quantitySlabs": [
+    {
+      "minQty": 10,
+      "discountPct": 2
+    },
+    {
+      "minQty": 25,
+      "discountPct": 4
+    },
+    {
+      "minQty": 50,
+      "discountPct": 6
+    }
+  ],
+  "minMarginOverCostPct": 3,
+  "negotiation": {
+    "steps": [
+      2,
+      4,
+      5
+    ]
+  },
+  "timers": {
+    "holdWhileAwaitingOwnerMinutes": 120,
+    "quoteValidityHours": 24,
+    "ownerReminderMinutes": 10,
+    "buyerFollowupMinutes": 240
+  },
+  "handoffBelowConfidence": 0.35
+}

@@ -1,0 +1,22 @@
+{
+  "name": "auto-sales",
+  "version": "1.0.0",
+  "description": "Auto.Sales - AI B2B sales agent with a WhatsApp-style chat app",
+  "type": "module",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js",
+    "reset": "node src/scripts/reset.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "dependencies": {
+    "@google/genai": "^3.8.0",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "nodemailer": "^10.6.4",
+    "pdfkit": "^0.21.0",
+    "xlsx": "^0.18.5"
+  }
+}
