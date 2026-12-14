@@ -4,6 +4,8 @@ The AI sales agent for **RJ Enterprises**. A buyer messages, and Auto.Sales read
 
 Everything runs on your PC, in a WhatsApp-style chat app. No WhatsApp API is needed.
 
+![How Auto.Sales works: buyer message → AI reads it → live stock check → price in code → owner approves → quotation PDF → buyer says yes → order confirmed](docs/auto-sales-flowchart.png)
+
 ## Run it
 
 Needs Node.js 22.5 or newer.

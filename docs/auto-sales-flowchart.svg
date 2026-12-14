@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#075e54"/>
+    </marker>
+    <marker id="arrg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#8a9a9f"/>
+    </marker>
+  </defs>
+
+  <rect width="1080" height="1350" fill="#f4f1ec"/>
+  <rect width="1080" height="150" fill="#075e54"/>
+  <circle cx="92" cy="75" r="34" fill="#25d366"/>
+  <text x="92" y="88" text-anchor="middle" font-size="36" font-weight="700" fill="#fff">A</text>
+  <text x="146" y="70" font-size="40" font-weight="700" fill="#fff">Auto.Sales</text>
+  <text x="146" y="108" font-size="22" fill="#d9fdd3">AI sales agent for B2B: from first message to confirmed order</text>
+
+  <!-- main flow: x 70..690 -->
+  <g font-size="19" fill="#111b21">
+    <!-- 1 -->
+    <rect x="70" y="185" width="620" height="96" rx="16" fill="#d9fdd3" stroke="#25d366" stroke-width="2"/>
+    <circle cx="112" cy="233" r="22" fill="#075e54"/><text x="112" y="240" text-anchor="middle" fill="#fff" font-weight="700">1</text>
+    <text x="150" y="222" font-size="23" font-weight="700">Buyer sends a message</text>
+    <text x="150" y="254">"Need 2 dozen boAt Airdopes 141 + 5 JBL Go 3"</text>
+
+    <!-- 2 -->
+    <rect x="70" y="311" width="620" height="96" rx="16" fill="#fff" stroke="#c7cdd1" stroke-width="2"/>
+    <circle cx="112" cy="359" r="22" fill="#075e54"/><text x="112" y="366" text-anchor="middle" fill="#fff" font-weight="700">2</text>
+    <text x="150" y="348" font-size="23" font-weight="700">AI reads the whole message (Gemini)</text>
+    <text x="150" y="380">Products + quantities at once · English / Hinglish</text>
+
+    <!-- 3 -->
+    <rect x="70" y="437" width="620" height="96" rx="16" fill="#fff" stroke="#c7cdd1" stroke-width="2"/>
+    <circle cx="112" cy="485" r="22" fill="#075e54"/><text x="112" y="492" text-anchor="middle" fill="#fff" font-weight="700">3</text>
+    <text x="150" y="474" font-size="23" font-weight="700">Live stock check</text>
+    <text x="150" y="506">Excel stock list · units held for this buyer</text>
+
+    <!-- 4 -->
+    <rect x="70" y="563" width="620" height="96" rx="16" fill="#fff" stroke="#c7cdd1" stroke-width="2"/>
+    <circle cx="112" cy="611" r="22" fill="#075e54"/><text x="112" y="618" text-anchor="middle" fill="#fff" font-weight="700">4</text>
+    <text x="150" y="600" font-size="23" font-weight="700">Price calculated in code</text>
+    <text x="150" y="632">Price list → bulk slab → discount → GST</text>
+
+    <!-- 5 -->
+    <rect x="70" y="689" width="620" height="96" rx="16" fill="#fff4d6" stroke="#e0b100" stroke-width="2"/>
+    <circle cx="112" cy="737" r="22" fill="#b7791f"/><text x="112" y="744" text-anchor="middle" fill="#fff" font-weight="700">5</text>
+    <text x="150" y="726" font-size="23" font-weight="700">Owner approves</text>
+    <text x="150" y="758">Approve / Edit / Reject · in the app or on Telegram</text>
+
+    <!-- 6 -->
+    <rect x="70" y="815" width="620" height="96" rx="16" fill="#fff" stroke="#c7cdd1" stroke-width="2"/>
+    <circle cx="112" cy="863" r="22" fill="#075e54"/><text x="112" y="870" text-anchor="middle" fill="#fff" font-weight="700">6</text>
+    <text x="150" y="852" font-size="23" font-weight="700">Quotation + PDF sent to buyer</text>
+    <text x="150" y="884">Stock re-checked right before sending</text>
+
+    <!-- 7 -->
+    <rect x="70" y="941" width="620" height="96" rx="16" fill="#fff" stroke="#c7cdd1" stroke-width="2"/>
+    <circle cx="112" cy="989" r="22" fill="#075e54"/><text x="112" y="996" text-anchor="middle" fill="#fff" font-weight="700">7</text>
+    <text x="150" y="978" font-size="23" font-weight="700">Buyer says YES</text>
+    <text x="150" y="1010">Collects firm name, GSTIN, delivery address</text>
+
+    <!-- 8 -->
+    <rect x="70" y="1067" width="620" height="96" rx="16" fill="#d9fdd3" stroke="#25d366" stroke-width="2"/>
+    <circle cx="112" cy="1115" r="22" fill="#075e54"/><text x="112" y="1122" text-anchor="middle" fill="#fff" font-weight="700">8</text>
+    <text x="150" y="1104" font-size="23" font-weight="700">Order confirmed</text>
+    <text x="150" y="1136">Payment link · sales register · owner alerted</text>
+  </g>
+
+  <!-- arrows between steps -->
+  <g stroke="#075e54" stroke-width="3" marker-end="url(#arr)">
+    <line x1="380" y1="281" x2="380" y2="309"/>
+    <line x1="380" y1="407" x2="380" y2="435"/>
+    <line x1="380" y1="533" x2="380" y2="561"/>
+    <line x1="380" y1="659" x2="380" y2="687"/>
+    <line x1="380" y1="785" x2="380" y2="813"/>
+    <line x1="380" y1="911" x2="380" y2="939"/>
+    <line x1="380" y1="1037" x2="380" y2="1065"/>
+  </g>
+
+  <!-- side branches: x 730..1030 -->
+  <g font-size="17" fill="#3b4a54">
+    <rect x="730" y="311" width="300" height="96" rx="14" fill="#fff" stroke="#8a9a9f" stroke-dasharray="6 5" stroke-width="2"/>
+    <text x="748" y="342" font-weight="700" fill="#111b21">Something missing?</text>
+    <text x="748" y="368">Asks only that: "Which one,</text>
+    <text x="748" y="390">141 or 161?" · "How many?"</text>
+
+    <rect x="730" y="437" width="300" height="96" rx="14" fill="#fff" stroke="#8a9a9f" stroke-dasharray="6 5" stroke-width="2"/>
+    <text x="748" y="468" font-weight="700" fill="#111b21">Not enough stock?</text>
+    <text x="748" y="494">Offers what's there + waitlist,</text>
+    <text x="748" y="516">or suggests similar items</text>
+
+    <rect x="730" y="689" width="300" height="96" rx="14" fill="#fff" stroke="#8a9a9f" stroke-dasharray="6 5" stroke-width="2"/>
+    <text x="748" y="720" font-weight="700" fill="#111b21">Edited or rejected?</text>
+    <text x="748" y="746">Edit → re-priced → approve</text>
+    <text x="748" y="768">Reject → owner takes over</text>
+
+    <rect x="730" y="815" width="300" height="122" rx="14" fill="#fff" stroke="#8a9a9f" stroke-dasharray="6 5" stroke-width="2"/>
+    <text x="748" y="846" font-weight="700" fill="#111b21">Buyer bargains?</text>
+    <text x="748" y="872">Counter 2% → 4% → 5%,</text>
+    <text x="748" y="894">never below cost + margin,</text>
+    <text x="748" y="916">each one approved by owner</text>
+  </g>
+  <g stroke="#8a9a9f" stroke-width="2.5" marker-end="url(#arrg)">
+    <line x1="692" y1="359" x2="728" y2="359"/>
+    <line x1="692" y1="485" x2="728" y2="485"/>
+    <line x1="692" y1="737" x2="728" y2="737"/>
+    <line x1="692" y1="863" x2="728" y2="863"/>
+  </g>
+
+  <!-- guardrails -->
+  <rect x="70" y="1190" width="960" height="70" rx="14" fill="#075e54"/>
+  <text x="550" y="1222" text-anchor="middle" font-size="19" font-weight="700" fill="#fff">Guardrails: the AI never calculates prices · nothing binding goes out without the owner</text>
+  <text x="550" y="1247" text-anchor="middle" font-size="17" fill="#d9fdd3">Two buyers are never promised the same stock · prices and stock re-checked before every send</text>
+
+  <!-- footer -->
+  <text x="70" y="1308" font-size="19" fill="#3b4a54">Node.js · Google Gemini · SQLite · Excel · WhatsApp-style chat</text>
+  <text x="1030" y="1308" text-anchor="end" font-size="19" font-weight="700" fill="#075e54">github.com/rydhamjain-RYD/Auto.Sales-agent</text>
+</svg>
