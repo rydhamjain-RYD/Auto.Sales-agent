@@ -7,7 +7,7 @@ import { now } from '../clock.js';
 import { addMessage, getChat, saveChatState, setChatStatus, getBuyer, messages, get, run, all, audit } from '../db.js';
 import { catalog } from '../catalog/files.js';
 import { matchProduct, alternatives } from '../catalog/match.js';
-import { available, release } from '../inventory.js';
+import { available } from '../inventory.js';
 import { maxSafeExtraPct, priceQuote, fmt } from '../pricing.js';
 import { understand } from '../agent/brain.js';
 import { draftQuote, getQuote, confirmOrder, ownerNote, supersede } from './quotes.js';
@@ -141,8 +141,8 @@ async function process(chatId, text) {
   if (['ordered', 'closed', 'new', 'expired'].includes(st.stage) && !hasNewItems && !st.items.length) {
     if (u.intents.includes('thanks')) out.push(L(lang, 'You are welcome! 😊', 'Aapka swagat hai! 😊'));
     else if (u.answer) out.push(u.answer);
-    out.push(L(lang, 'What products do you need? Send the product name and quantity, for example: *50 boAt Airdopes 141*. You can list several items in one message.',
-      'Aapko kaunse products chahiye? Product ka naam aur quantity bhejiye, jaise: *50 boAt Airdopes 141*. Ek hi message mein kai items bhej sakte hain.'));
+    out.push(L(lang, 'Which products would you like? Please send the product name and quantity, for example: *50 boAt Airdopes 141*. You can list several items in one message.',
+      'Aapko kaunse products chahiye ji? Product ka naam aur quantity bhej dijiye, jaise: *50 boAt Airdopes 141*. Ek hi message mein kai items bhej sakte hain.'));
     st.stage = 'collecting'; st.pending = { type: 'product' };
     return finish(chatId, st, out);
   }
@@ -216,7 +216,7 @@ function advance(chatId, st, out, u, cat) {
   let firstPending = null;
   const ask = (pending, text) => { questions.push(text); firstPending ??= pending; };
   // stock held by the quote being replaced counts as available for its replacement
-  const avail = (sku) => available(sku, { excludeQuoteId: st.replaces || null });
+  const avail = (sku) => available(sku);
 
   for (const it of st.items) {
     if (['dropped', 'waitlisted'].includes(it.status)) continue;
@@ -228,7 +228,7 @@ function advance(chatId, st, out, u, cat) {
         const opts = m.candidates.map((c) => ({ sku: c.sku, name: c.name }));
         it.status = 'choose';
         ask({ type: 'choose', itemId: it.id, options: opts },
-          L(lang, `Which *${it.query}* do you need?`, `Kaunsa *${it.query}* chahiye?`) + '\n' + opts.map((o, i) => `${i + 1}) ${o.name}`).join('\n'));
+          L(lang, `Which *${it.query}* would you like?`, `Aapko kaunsa *${it.query}* chahiye ji?`) + '\n' + opts.map((o, i) => `${i + 1}) ${o.name}`).join('\n'));
         continue;
       } else {
         const sameCat = m.category ? cat.items.filter((c) => c.category.toLowerCase() === m.category && avail(c.sku) > 0).slice(0, 4) : [];
@@ -239,7 +239,7 @@ function advance(chatId, st, out, u, cat) {
             L(lang, `We don't have "${it.query}" exactly, but these are available:`, `"${it.query}" exactly nahi hai, par yeh available hain:`) + '\n' + opts.map((o, i) => `${i + 1}) ${o.name}`).join('\n') + '\n' + L(lang, 'Which one would you like?', 'Kaunsa chahiye?'));
         } else {
           it.status = 'dropped';
-          notes.push(L(lang, `Sorry, "${it.query}" is not in our product list.`, `Maaf kijiye, "${it.query}" hamari list mein nahi hai.`));
+          notes.push(L(lang, `I am sorry, "${it.query}" is not in our product list at the moment.`, `Maaf kijiye ji, "${it.query}" abhi hamari list mein nahi hai.`));
           ownerNote(`🔎 A buyer asked for "${it.query}", which is not in the stock list.`);
         }
         continue;
@@ -251,14 +251,14 @@ function advance(chatId, st, out, u, cat) {
     // 2. how many?
     if (!it.qty) {
       it.status = 'need_qty';
-      ask({ type: 'qty', itemId: it.id }, L(lang, `How many pieces of *${item.name}* do you need?`, `*${item.name}* ke kitne pieces chahiye?`));
+      ask({ type: 'qty', itemId: it.id }, L(lang, `How many pieces of *${item.name}* would you like?`, `Aapko *${item.name}* ke kitne pieces chahiye ji?`));
       continue;
     }
     // 3. minimum order
     const moq = r.moq?.bySku?.[it.sku] ?? r.moq?.default ?? 1;
     if (it.qty < moq) {
       it.status = 'moq';
-      ask({ type: 'moq', itemId: it.id, moq }, L(lang, `The minimum order for *${item.name}* is ${moq} pcs. Shall I make it ${moq}?`, `*${item.name}* ka minimum order ${moq} pcs hai. ${moq} kar doon?`));
+      ask({ type: 'moq', itemId: it.id, moq }, L(lang, `The minimum order for *${item.name}* is ${moq} pcs. Shall I make it ${moq}?`, `*${item.name}* ka minimum order ${moq} pcs hai. Kya main ${moq} kar doon ji?`));
       continue;
     }
     // 4. live stock
@@ -276,7 +276,7 @@ function advance(chatId, st, out, u, cat) {
       const altText = opts.length ? '\n' + L(lang, 'Similar items in stock:', 'Milte-julte items stock mein:') + '\n' + opts.map((o, i) => `${i + 1}) ${o.name}`).join('\n') : '';
       ask(opts.length ? { type: 'choose', itemId: it.id, options: opts, replaceOut: true, outSku: it.sku } : { type: 'out', itemId: it.id },
         L(lang, `*${item.name}* is out of stock right now.`, `*${item.name}* abhi stock mein nahi hai.`) + altText + '\n' +
-        L(lang, opts.length ? 'Pick a number to switch, or reply *waitlist* and I will tell you when it is back.' : 'Reply *YES* and I will add you to the waitlist and message you when it is back.',
+        L(lang, opts.length ? 'Please pick a number if you would like to switch, or reply *waitlist* and I will let you know as soon as it is back.' : 'Reply *YES* and I will add you to the waitlist and message you when it is back.',
           opts.length ? 'Badalne ke liye number bhejiye, ya *waitlist* likhiye — wapas aate hi bata dunga.' : '*YES* bhejiye, main aapko waitlist mein daal dunga aur stock aate hi bataunga.'));
       if (opts.length) st.outWaitlist = { itemId: it.id, sku: it.sku, qty: it.qty };
       continue;
@@ -315,13 +315,13 @@ function advance(chatId, st, out, u, cat) {
 
   if (!st.items.length || (!ready.length && !open.length)) {
     if (!questions.length && st.items.length) {
-      out.push(u.answer || L(lang, 'Anything else you need? Send the product name and quantity.', 'Aur kuch chahiye? Product ka naam aur quantity bhejiye.'));
+      out.push(u.answer || L(lang, 'Is there anything else I can help you with? Just send the product name and quantity.', 'Kya aapko aur kuch chahiye ji? Product ka naam aur quantity bhej dijiye.'));
       st.items = []; st.pending = { type: 'product' };
       return finish(chatId, st, out);
     }
     if (!questions.length) {
-      out.push(u.answer || L(lang, 'What products do you need? Send the product name and quantity, for example: *50 boAt Airdopes 141*.',
-        'Aapko kaunse products chahiye? Product ka naam aur quantity bhejiye, jaise: *50 boAt Airdopes 141*.'));
+      out.push(u.answer || L(lang, 'Which products would you like? Please send the product name and quantity, for example: *50 boAt Airdopes 141*.',
+        'Aapko kaunse products chahiye ji? Product ka naam aur quantity bhej dijiye, jaise: *50 boAt Airdopes 141*.'));
       st.pending = { type: 'product' };
       return finish(chatId, st, out);
     }
@@ -339,7 +339,7 @@ function advance(chatId, st, out, u, cat) {
   const res = draftQuote(chatId, ready.map((i) => ({ sku: i.sku, qty: i.qty })), { replaces: st.replaces || null });
   if (!res.ok) {
     // someone else just took the stock; re-check and ask again
-    out.push(L(lang, 'Stock just changed while I was preparing your quote. Let me re-check…', 'Quote banate waqt stock badal gaya. Dobara check kar raha hoon…'));
+    out.push(L(lang, 'Apologies, the stock changed while I was preparing your quote. Let me re-check it for you…', 'Maaf kijiye, quote banate waqt stock badal gaya. Main aapke liye dobara check karta hoon…'));
     for (const s of res.short) { const it = st.items.find((i) => i.sku === s.sku); if (it) it.status = 'new'; }
     return advance(chatId, st, out, { ...u, intents: [] }, catalog());
   }
@@ -386,7 +386,7 @@ function negotiate(chatId, st, out, u, q) {
   offer = Math.min(offer, maxSafe);
   if (offer <= current) {
     st.finalSaid = true;
-    out.push(L(lang, '🙏 This is already our best price for this quantity. Reply *YES* to confirm.', '🙏 Is quantity ke liye yeh already best price hai. Confirm ke liye *YES* bhejiye.'));
+    out.push(L(lang, '🙏 Thank you for asking. This is already our best price for this quantity. Reply *YES* whenever you would like to confirm.', '🙏 Is quantity ke liye yeh already best price hai. Confirm ke liye *YES* bhejiye.'));
     return finish(chatId, st, out);
   }
   const res = draftQuote(chatId, q.params.lines, { extraDiscountPct: offer, counterOf: q.id });
@@ -405,7 +405,7 @@ function askDetails(chatId, st, out, u) {
   const buyer = getBuyer(chat.buyer_id);
   const q = getQuote(st.quoteId);
   if (q.status === 'expired' || (q.valid_until && q.valid_until < now())) {
-    out.push(L(lang, 'This quotation has expired. Let me prepare a fresh one with current stock and prices.', 'Yeh quotation expire ho gayi hai. Current stock aur price se nayi bana deta hoon.'));
+    out.push(L(lang, 'Apologies, this quotation has expired. Let me prepare a fresh one for you with current stock and prices.', 'Maaf kijiye, yeh quotation expire ho gayi hai. Main aapke liye current stock aur price se nayi bana deta hoon.'));
     st.stage = 'collecting'; st.replaces = null;
     st.items = q.params.lines.map((l) => newItem(l.sku, l.sku, l.qty));
     return advance(chatId, st, out, { intents: [], items: [] }, catalog());
@@ -452,7 +452,7 @@ function askDetails(chatId, st, out, u) {
     const s = getChat(chatId).state;
     s.stage = 'collecting';
     s.items = q.params.lines.map((l) => newItem(l.sku, l.sku, l.qty));
-    return advance(chatId, s, [L(lang, 'Sorry, some stock was sold in the meantime. Let me re-check…', 'Maaf kijiye, beech mein kuch stock bik gaya. Dobara check karta hoon…')], { intents: [], items: [] }, catalog());
+    return advance(chatId, s, [L(lang, 'We are very sorry 🙏 While I was confirming your order, some of this stock was just booked by another customer. Let me check what we can still offer you…', 'Hum maafi chahte hain 🙏 Aapka order confirm karte waqt is stock ka kuch hissa abhi kisi aur customer ne book kar liya. Main dekhta hoon ki hum aapko abhi kya de sakte hain…')], { intents: [], items: [] }, catalog());
   }
 }
 

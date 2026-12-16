@@ -5,3 +5,4 @@ data/*.db*
 data/stock-list.xlsx
 data/price-list.xlsx
 data/exports/
+data/backups/

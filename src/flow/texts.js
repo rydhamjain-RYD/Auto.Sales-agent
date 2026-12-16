@@ -30,7 +30,7 @@ export function quoteText(quote, lang, { counter = false } = {}) {
     `*Total: ${fmt(p.total)}*`,
     p.listTotal > p.subtotal - p.discount ? L(lang, `You save ${fmt(p.listTotal - (p.subtotal - p.discount))} (before GST)`, `Aapki bachat: ${fmt(p.listTotal - (p.subtotal - p.discount))} (GST se pehle)`) : null,
     '',
-    L(lang, `Rates are per piece, excl. GST. Valid till ${when(quote.valid_until)}.`, `Rates per piece, GST alag. ${when(quote.valid_until)} tak valid.`),
+    L(lang, `Rates are per piece, excl. GST. Prices valid till ${when(quote.valid_until)}; stock is reserved for you once you confirm.`, `Rates per piece, GST alag. Prices ${when(quote.valid_until)} tak valid; confirm karte hi stock aapke liye reserve ho jayega.`),
     L(lang, 'Reply *YES* to confirm the order 👍', 'Order confirm karne ke liye *YES* bhejiye 👍'),
   ];
   return rows.filter((r) => r !== null).join('\n');

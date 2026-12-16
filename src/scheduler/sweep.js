@@ -3,7 +3,7 @@
 import { rules } from '../config.js';
 import { now } from '../clock.js';
 import { all, run, addMessage, getChat, saveChatState, getBuyer, audit } from '../db.js';
-import { release, available } from '../inventory.js';
+import { available } from '../inventory.js';
 import { catalog } from '../catalog/files.js';
 import { getQuote, ownerNote } from '../flow/quotes.js';
 import { L, qNo, when } from '../flow/texts.js';
@@ -20,15 +20,14 @@ export function sweep() {
   for (const row of all(`SELECT id FROM quotes WHERE status = 'sent' AND valid_until < ?`, t)) {
     const q = getQuote(row.id);
     run(`UPDATE quotes SET status = 'expired' WHERE id = ?`, q.id);
-    release(q.id, 'expired');
     const chat = getChat(q.chat_id);
     const st = chat.state;
     if (st.quoteId === q.id && st.stage === 'quote_sent') {
       st.stage = 'expired';
       saveChatState(chat.id, st);
       addMessage({ chatId: chat.id, channel: 'buyer', sender: 'agent', body: L(st.language,
-        `⌛ Quotation ${qNo(q.id)} has expired and the reserved stock was released. Reply *YES* anytime and I'll prepare a fresh quote with current stock and prices.`,
-        `⌛ Quotation ${qNo(q.id)} expire ho gayi aur stock release ho gaya. *YES* bhejiye, main current stock aur price se nayi quote bana dunga.`) });
+        `⌛ Quotation ${qNo(q.id)} has now expired. Whenever you are ready, just reply *YES* and I will gladly prepare a fresh quote with current stock and prices.`,
+        `⌛ Quotation ${qNo(q.id)} ab expire ho gayi hai. Jab bhi aap ready hon, *YES* bhejiye ji, main current stock aur price ke saath nayi quotation bana dunga.`) });
     }
     audit('system', 'quote_expired', { quoteId: q.id });
   }
@@ -49,8 +48,8 @@ export function sweep() {
     if (chat.state.quoteId !== q.id) continue;
     run('UPDATE chats SET followups_sent = 1 WHERE id = ?', chat.id);
     addMessage({ chatId: chat.id, channel: 'buyer', sender: 'agent', body: L(chat.state.language,
-      `Hi! Just checking if you had a chance to look at quotation ${qNo(q.id)}. Stock is reserved for you till ${when(q.valid_until)}. Reply *YES* to confirm, or ask me anything 🙂`,
-      `Namaste! Quotation ${qNo(q.id)} dekhne ka mauka mila? Stock aapke liye ${when(q.valid_until)} tak reserve hai. Confirm ke liye *YES* bhejiye 🙂`) });
+      `Hi! Just checking if you had a chance to look at quotation ${qNo(q.id)}. The prices are valid till ${when(q.valid_until)}, and stock is confirmed as soon as you place the order. Reply *YES* to confirm, or ask me anything 🙂`,
+      `Namaste! Quotation ${qNo(q.id)} dekhne ka mauka mila? Prices ${when(q.valid_until)} tak valid hain, aur order confirm karte hi stock aapke liye reserve ho jayega. Confirm ke liye *YES* bhejiye 🙂`) });
   }
 
   // 4. waitlist → tell the buyer when stock is back

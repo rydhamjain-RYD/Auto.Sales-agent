@@ -46,7 +46,7 @@ export const CONNECTORS = [
   gemini,
   fileConnector('stock_list', 'Stock List', 'STOCK_FILE', () => config.stockFile, 'Your RJ Enterprises stock list: Closing Stock per SKU.'),
   fileConnector('price_list', 'Price List', 'PRICE_FILE', () => config.priceFile, 'Your RJ Enterprises price list: price excl. GST and GST rate.'),
-  builtIn('database', 'Database (SQLite)', 'Business data', 'Chats, buyer memory, quotes, holds, orders and the audit log.', 'data/auto-sales.db on this PC'),
+  builtIn('database', 'Database (SQLite)', 'Business data', 'Chats, buyer memory, quotes, reserved orders and the audit log.', 'data/auto-sales.db on this PC'),
   builtIn('pdf', 'Quotation PDF', 'Documents', 'Generates the PDF quotation for every approved quote.', 'Built in'),
   salesRegister,
   builtIn('chat_app', 'Auto.Sales chat app', 'Buyer channels', 'The WhatsApp-style app for testing as buyer and owner.', 'Running on this PC'),

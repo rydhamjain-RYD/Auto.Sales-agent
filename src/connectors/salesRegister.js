@@ -8,7 +8,7 @@ import { all } from '../db.js';
 import { skillOn } from '../skills.js';
 import { oNo, qNo, when } from '../flow/texts.js';
 
-export const registerFile = () => path.join(config.root, process.env.EXPORT_DIR || 'data/exports', 'sales-register.xlsx');
+export const registerFile = () => path.resolve(config.root, process.env.EXPORT_DIR || 'data/exports', 'sales-register.xlsx');
 let state = { ok: true, detail: '' };
 
 export function writeRegister() {
@@ -23,7 +23,7 @@ export function writeRegister() {
         'Delivery address': d.address || '', 'Quote No': qNo(o.quote_id), SKU: l.sku, Product: l.name, Qty: l.qty,
         'Rate excl. GST (₹)': l.unit / 100, 'Line amount (₹)': (l.unit * l.qty) / 100,
         'Order total incl. GST (₹)': totals.total / 100,
-        'Entered in Stock List': o.status === 'synced' ? 'Yes' : 'No',
+        Status: { reserved: 'Reserved', confirmed: 'Reserved', sold: 'Sold (in Stock List)', synced: 'Sold (in Stock List)', cancelled: 'Cancelled' }[o.status] || o.status,
       });
     }
   }
@@ -47,6 +47,6 @@ export const salesRegister = {
   status: () => (!skillOn('sales_register') ? { state: 'off', detail: 'Skill "Sales register" is switched off' }
     : state.ok ? { state: 'connected', detail: state.detail || 'Ready — updates after each order' } : { state: 'error', detail: state.detail }),
   start() { if (skillOn('sales_register')) writeRegister(); },
-  onEvent(ev) { if ((ev.type === 'order' || ev.type === 'order_synced') && skillOn('sales_register')) writeRegister(); },
+  onEvent(ev) { if ((ev.type === 'order' || ev.type === 'order_sold' || ev.type === 'inventory') && skillOn('sales_register')) writeRegister(); },
   test() { writeRegister(); if (!state.ok) throw new Error(state.detail); return `Written: ${state.detail}`; },
 };

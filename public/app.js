@@ -238,28 +238,45 @@ async function openInventory() {
   const d = await api('/api/inventory');
   const rows = d.items.map((i) => `<tr class="${i.available === 0 ? 'zero' : i.available <= (i.reorderLevel ?? -1) ? 'low' : ''}">
     <td>${esc(i.sku)}</td><td>${esc(i.name)}</td><td>${esc(i.category)}</td>
-    <td class="num">${i.stock}</td><td class="num">${i.held || ''}</td><td class="num">${i.ordered || ''}</td><td class="num avail">${i.available}</td>
+    <td class="num">${i.stock}</td><td class="num reserved">${i.reserved || ''}</td><td class="num avail">${i.available}</td>
     <td class="num">${i.price ? rs(Math.round(i.price.priceExGst * 100)) : '<i>no price</i>'}</td><td>${esc(i.status)}</td></tr>`).join('');
-  const orders = d.unsyncedOrders.length ? d.unsyncedOrders.map((o) => `<tr><td>SO-${String(o.id).padStart(4, '0')}</td><td>${esc(o.company || o.name)}</td>
-      <td>${o.lines.map((l) => `${esc(l.name)} × ${l.qty}`).join('<br>')}</td><td><button class="primary" data-sync="${o.id}">Entered in stock list ✓</button></td></tr>`).join('')
-    : '<tr><td colspan="4">None. All confirmed orders are already in your stock list.</td></tr>';
+  const so = (id) => `SO-${String(id).padStart(4, '0')}`;
+  const items = (o) => o.lines.map((l) => `${esc(l.name)} × ${l.qty}`).join('<br>');
+  const orders = d.reservedOrders.length ? d.reservedOrders.map((o) => `<tr><td>${so(o.id)}</td><td>${esc(o.company || o.name)}</td><td>${items(o)}</td>
+      <td><span class="pill setup">Reserved</span></td>
+      <td class="inv-actions"><button class="primary" data-sold="${o.id}">Mark sold</button> <button class="ghost-btn" data-cancel="${o.id}">Cancel</button></td></tr>`).join('')
+    : '<tr><td colspan="5">No reserved orders.</td></tr>';
+  const sold = d.recentSold.length ? d.recentSold.map((o) => `<tr><td>${so(o.id)}</td><td>${esc(o.company || o.name)}</td><td>${items(o)}</td><td><span class="pill connected">Sold · in Stock List</span></td><td></td></tr>`).join('') : '';
   const wl = d.waitlist.length ? d.waitlist.map((w) => `<tr><td>${esc(w.company || w.name)}</td><td>${esc(w.sku)}</td><td class="num">${w.qty}</td></tr>`).join('') : '<tr><td colspan="3">Empty</td></tr>';
   $('#inv-body').innerHTML = `
     ${d.stale ? `<div class="note">⚠️ Could not re-read a file just now (${esc(d.errors.join('; '))}). Showing the last good copy.</div>` : ''}
-    <div class="inv-section"><h4>Confirmed orders not yet entered in your Stock List</h4>
-      <p class="hintline">Auto.Sales never edits your Excel files. Until you enter these sales in the Stock List, they are subtracted from available stock. After you update the file, click the button so they are not subtracted twice.</p>
-      <table class="inv"><tr><th>Order</th><th>Buyer</th><th>Items</th><th></th></tr>${orders}</table></div>
+    <div class="inv-section"><h4>Reserved for buyers (deal closed)</h4>
+      <p class="hintline">Stock is reserved only when a deal closes. <b>Mark sold</b> adds the quantity to the <b>Sales</b> column of your Stock List (a backup is saved first; nothing else in the file changes). Your Price List is never touched. <b>Cancel</b> frees the stock without changing any file.</p>
+      <table class="inv"><tr><th>Order</th><th>Buyer</th><th>Items</th><th>Status</th><th></th></tr>${orders}${sold}</table></div>
     <div class="inv-section"><h4>Waitlist</h4><table class="inv"><tr><th>Buyer</th><th>SKU</th><th class="num">Qty</th></tr>${wl}</table></div>
     <div class="inv-section"><h4>Products</h4>
-      <table class="inv"><tr><th>SKU</th><th>Product</th><th>Category</th><th class="num">In list</th><th class="num">Held</th><th class="num">Ordered</th><th class="num">Available</th><th class="num">Rate excl. GST</th><th>Status</th></tr>${rows}</table></div>`;
+      <table class="inv"><tr><th>SKU</th><th>Product</th><th>Category</th><th class="num">In Stock List</th><th class="num">Reserved</th><th class="num">Available</th><th class="num">Rate excl. GST</th><th>Status</th></tr>${rows}</table></div>`;
   if (!$('#dlg-inv').open) $('#dlg-inv').showModal();
 }
 $('#btn-inventory').addEventListener('click', openInventory);
 $('#inv-close').addEventListener('click', () => $('#dlg-inv').close());
 $('#inv-body').addEventListener('click', async (e) => {
-  const b = e.target.closest('[data-sync]');
-  if (!b) return;
-  await api(`/api/orders/${b.dataset.sync}/synced`, { method: 'POST' });
+  const sold = e.target.closest('[data-sold]');
+  const cancel = e.target.closest('[data-cancel]');
+  if (!sold && !cancel) return;
+  const btn = sold || cancel;
+  btn.disabled = true;
+  try {
+    if (sold) {
+      if (!confirm('Record this order as sold? Auto.Sales will add the quantities to the Sales column of your Stock List (a backup is saved first).')) { btn.disabled = false; return; }
+      const r = await api(`/api/orders/${sold.dataset.sold}/sold`, { method: 'POST' });
+      toast(`Stock List updated:\n${r.changes.map((c) => `${c.sku}: Sales ${c.from} → ${c.to} (cell ${c.cell})`).join('\n')}\n\nBackup: ${r.backup}`);
+    } else {
+      const reason = prompt('Cancel this reservation? The stock becomes available again. No file is changed.\nReason (optional):', '');
+      if (reason === null) { btn.disabled = false; return; }
+      await api(`/api/orders/${cancel.dataset.cancel}/cancel`, { method: 'POST', body: { reason } });
+    }
+  } catch (err) { toast(err.message); }
   openInventory();
 });
 

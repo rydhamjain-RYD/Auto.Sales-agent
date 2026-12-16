@@ -6,7 +6,7 @@ import { now } from '../clock.js';
 import { all, get, run, tx, audit, addMessage, getChat, saveChatState, setChatStatus, getBuyer } from '../db.js';
 import { catalog } from '../catalog/files.js';
 import { priceQuote, priceFingerprint, fmt } from '../pricing.js';
-import { reserve, release, extendHolds, markSold, holdsActive } from '../inventory.js';
+import { available, reserveForOrder } from '../inventory.js';
 import { emit } from '../events.js';
 import { L, qNo, oNo, quoteText, when } from './texts.js';
 
@@ -34,7 +34,8 @@ export function ownerNote(text, meta = null) {
 }
 
 /**
- * Draft a quote from resolved lines, hold the stock and ask the owner.
+ * Draft a quote from resolved lines and ask the owner. Quotes do not hold
+ * stock; stock is reserved only when the deal closes (confirmOrder).
  * Returns { ok: true, quote } or { ok: false, short }.
  */
 export function draftQuote(chatId, lines, { extraDiscountPct = 0, counterOf = null, replaces = null } = {}) {
@@ -47,11 +48,8 @@ export function draftQuote(chatId, lines, { extraDiscountPct = 0, counterOf = nu
     const ins = run('INSERT INTO quotes (chat_id, buyer_id, status, params, priced, created_at) VALUES (?,?,?,?,?,?)',
       chatId, chat.buyer_id, 'pending_approval', JSON.stringify(params), JSON.stringify(priced), now());
     const quoteId = Number(ins.lastInsertRowid);
-    if (!counterOf) {
-      // counters keep the stock held by the quote they improve on
-      const held = reserve(quoteId, params.lines, now() + r.timers.holdWhileAwaitingOwnerMinutes * MIN, replaces);
-      if (!held.ok) { run('DELETE FROM quotes WHERE id = ?', quoteId); return { ok: false, short: held.short }; }
-    }
+    const short = stockShort(params.lines);
+    if (short.length) { run('DELETE FROM quotes WHERE id = ?', quoteId); return { ok: false, short }; }
     if (replaces) supersede(replaces);
     const a = run('INSERT INTO approvals (quote_id, kind, quote_version, created_at) VALUES (?,?,?,?)',
       quoteId, counterOf ? 'counter' : 'quote', 1, now());
@@ -71,10 +69,14 @@ function supersede(quoteId) {
   if (!q || ['accepted', 'rejected', 'expired', 'superseded'].includes(q.status)) return;
   run(`UPDATE quotes SET status = 'superseded' WHERE id = ?`, quoteId);
   run(`UPDATE approvals SET status = 'superseded', decided_at = ? WHERE quote_id = ? AND status = 'pending'`, now(), quoteId);
-  release(quoteId, 'superseded');
   emit({ type: 'quote', quoteId });
 }
 export { supersede };
+
+// Lines the live stock can't cover right now (stock list − reserved orders).
+function stockShort(lines) {
+  return lines.map((l) => ({ sku: l.sku, wanted: l.qty, available: available(l.sku) })).filter((x) => x.available < x.wanted);
+}
 
 // Re-read the live files; returns a note if price or stock moved since the draft.
 function recheck(q) {
@@ -105,10 +107,10 @@ export function approve(approvalId) {
     return { sent: false, changed: note };
   }
   const holdFor = q.params.counterOf ?? null;
-  const stock = reserve(q.id, q.params.lines, validUntil, holdFor);
-  if (!stock.ok) {
+  const short = stockShort(q.params.lines);
+  if (short.length) {
     const cat = catalog();
-    const s = stock.short.map((x) => `${cat.bySku[x.sku]?.name || x.sku}: only ${x.available} available now (quote has ${x.wanted})`).join('; ');
+    const s = short.map((x) => `${cat.bySku[x.sku]?.name || x.sku}: only ${x.available} available now (quote has ${x.wanted})`).join('; ');
     q.changed_note = `Stock changed since this draft: ${s}. Use Edit or Reject.`;
     saveQuote(q);
     ownerNote(`⚠️ ${qNo(q.id)}: ${q.changed_note}`);
@@ -131,7 +133,6 @@ export function sendQuoteToBuyer(quoteId) {
   const lang = chat.state.language || 'en';
   q.status = 'sent'; q.sent_at = now();
   saveQuote(q);
-  extendHolds(q.id, q.valid_until);
   run('UPDATE chats SET followups_sent = 0 WHERE id = ?', q.chat_id);
   addMessage({ chatId: q.chat_id, channel: 'buyer', sender: 'agent', kind: 'quote', body: quoteText(q, lang, { counter: !!q.params.counterOf }), meta: { quoteId: q.id, file: `${qNo(q.id)}.pdf` } });
   const st = chat.state;
@@ -188,7 +189,6 @@ export function reject(approvalId, reason = '') {
       `I checked with the owner 🙏 The quoted price is already our best for this quantity. Quotation ${qNo(q.params.counterOf)} is still valid — reply *YES* to confirm.`,
       `Owner se baat ki 🙏 Is quantity ke liye yeh already best price hai. Quotation ${qNo(q.params.counterOf)} abhi bhi valid hai — confirm ke liye *YES* bhejiye.`) });
   } else {
-    release(q.id, 'rejected');
     st.stage = 'handoff'; st.pending = null;
     saveChatState(chat.id, st);
     setChatStatus(chat.id, 'handoff');
@@ -205,23 +205,20 @@ export function confirmOrder(chatId) {
   const q = getQuote(st.quoteId);
   const buyer = getBuyer(chat.buyer_id);
   const r = rules();
-  // make sure the stock is still held (holds can lapse if the chat paused)
-  if (!holdsActive(q.id).length) {
-    const re = reserve(q.id, q.params.lines, now() + 60 * MIN);
-    if (!re.ok) return { ok: false, short: re.short };
-  }
   const details = { ...st.details };
-  const ins = tx(() => {
-    const o = run('INSERT INTO orders (quote_id, buyer_id, chat_id, lines, totals, details, created_at) VALUES (?,?,?,?,?,?,?)',
+  // Deal closed: reserve the stock for this buyer now (all or nothing, atomic).
+  const res = reserveForOrder(q.params.lines, () => {
+    const o = run('INSERT INTO orders (quote_id, buyer_id, chat_id, lines, totals, details, status, created_at) VALUES (?,?,?,?,?,?,?,?)',
       q.id, chat.buyer_id, chatId, JSON.stringify(q.priced.lines.map((l) => ({ sku: l.sku, name: l.name, qty: l.qty, unit: l.unit }))),
-      JSON.stringify({ total: q.priced.total, gst: q.priced.gst, taxable: q.priced.taxable }), JSON.stringify(details), now());
-    markSold(q.id);
+      JSON.stringify({ total: q.priced.total, gst: q.priced.gst, taxable: q.priced.taxable }), JSON.stringify(details), 'reserved', now());
     run(`UPDATE quotes SET status = 'accepted' WHERE id = ?`, q.id);
     // remember the buyer for next time
     run('UPDATE buyers SET company = COALESCE(?, company), gstin = COALESCE(?, gstin), delivery_address = COALESCE(?, delivery_address), name = COALESCE(?, name) WHERE id = ?',
       details.company || null, details.gstin || null, details.address || null, details.name || null, chat.buyer_id);
     return Number(o.lastInsertRowid);
   });
+  if (!res.ok) return res;
+  const ins = res.orderId;
   audit('agent', 'order_confirmed', { orderId: ins, quoteId: q.id });
   const lang = st.language || 'en';
   const items = q.priced.lines.map((l) => `• ${l.name} × ${l.qty}`).join('\n');
@@ -235,7 +232,7 @@ export function confirmOrder(chatId) {
     L(lang, `${r.business.name} will share the invoice, payment and dispatch details shortly. Thank you for your business! 🙏`,
       `${r.business.name} jaldi hi invoice, payment aur dispatch details share karega. Dhanyavaad! 🙏`),
   ].filter((x) => x !== null).join('\n') });
-  ownerNote(`🎉 New order ${oNo(ins)} from ${details.company || buyer.name}: ${fmt(q.priced.total)} (${qNo(q.id)}). Deliver to: ${details.address}. Stock list: remember to enter this sale, then tick it in Inventory.`, { kind: 'order', orderId: ins });
+  ownerNote(`🎉 New order ${oNo(ins)} from ${details.company || buyer.name}: ${fmt(q.priced.total)} (${qNo(q.id)}). Deliver to: ${details.address}. Stock is reserved for this buyer; click *Mark sold* in Inventory to record it in the Stock List.`, { kind: 'order', orderId: ins });
   st.stage = 'ordered'; st.pending = null; st.orderId = ins; st.items = []; st.negotiationRound = 0; st.finalSaid = false;
   st.details = {}; st.detailsAsked = false; st.askedLastAddress = false; st.quoteId = null;
   saveChatState(chatId, st);

@@ -55,7 +55,7 @@ export function quotePdf(quoteId, res) {
   if (p.roundOff) row('Round off', `${p.roundOff > 0 ? '+' : '-'}${fmt(Math.abs(p.roundOff))}`);
   row('Total', fmt(p.total), true);
   doc.font('Helvetica').fontSize(8).fillColor('#666')
-    .text('Rates are per piece, excluding GST. Prices and stock are held only within the validity period. Prepared by Auto.Sales and approved by the owner.', 48, y + 20, { width: 499 });
+    .text('Rates are per piece, excluding GST. Prices are valid until the date above. Stock is subject to availability and is reserved when the order is confirmed. Prepared by Auto.Sales and approved by the owner.', 48, y + 20, { width: 499 });
   doc.end();
 }
 

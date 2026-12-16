@@ -14,6 +14,6 @@ export function ownerLookup(text) {
   if (!hits.length) return "I couldn't find that product. Try *stock airdopes* or *price jbl go 3*. Quotes waiting for you appear here as cards.";
   return hits.map((h) => {
     const i = inv[h.sku];
-    return `*${h.name}* (${h.sku})\nStock ${i.stock} · held ${i.held} · ordered ${i.ordered} · *available ${i.available}*\nRate ${h.price ? fmt(Math.round(h.price.priceExGst * 100)) + ' + GST' : 'not in price list'}`;
+    return `*${h.name}* (${h.sku})\nIn stock list ${i.stock} · reserved ${i.reserved} · *available ${i.available}*\nRate ${h.price ? fmt(Math.round(h.price.priceExGst * 100)) + ' + GST' : 'not in price list'}`;
   }).join('\n\n');
 }

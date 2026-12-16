@@ -14,7 +14,7 @@ fs.copyFileSync(path.join(root, 'data/price-list.xlsx'), path.join(dir, 'price.x
 const rulesJson = JSON.parse(fs.readFileSync(path.join(root, 'data/rules.json'), 'utf8'));
 fs.writeFileSync(path.join(dir, 'rules.json'), JSON.stringify(rulesJson));
 Object.assign(process.env, {
-  AI_PROVIDER: 'rules', DB_FILE: ':memory:',
+  AI_PROVIDER: 'rules', DB_FILE: ':memory:', BACKUP_DIR: path.join(dir, 'backups'),
   STOCK_FILE: path.join(dir, 'stock.xlsx'), PRICE_FILE: path.join(dir, 'price.xlsx'), RULES_FILE: path.join(dir, 'rules.json'),
 });
 
@@ -79,7 +79,9 @@ test('one message with product + qty + price ask goes straight to owner approval
   assert.match(lastAgent(id).body, /everything is in stock/i);
   assert.doesNotMatch(lastAgent(id).body, /how many|which/i);
   assert.ok(pendingApproval(id));
-  assert.equal(I.heldQty('RJ-EB-007'), 10);
+  // a quote does not reserve stock; only a closed deal does
+  assert.equal(I.reservedQty('RJ-EB-007'), 0);
+  assert.equal(I.available('RJ-EB-007'), 55);
 });
 
 test('several items in one message', async () => {
@@ -93,12 +95,12 @@ test('several items in one message', async () => {
 test('step by step: asks only what is missing', async () => {
   const id = newChat();
   await send(id, 'Hello');
-  assert.match(lastAgent(id).body, /What products do you need/);
+  assert.match(lastAgent(id).body, /Which products would you like/);
   await send(id, 'airdopes');
-  assert.match(lastAgent(id).body, /Which \*airdopes\*/);
+  assert.match(lastAgent(id).body, /Which \*airdopes\* would you like/);
   assert.match(lastAgent(id).body, /1\) boAt Airdopes 141/);
   await send(id, '2');
-  assert.match(lastAgent(id).body, /How many pieces of \*boAt Airdopes 161\*/);
+  assert.match(lastAgent(id).body, /How many pieces of \*boAt Airdopes 161\* would you like/);
   await send(id, '20');
   assert.equal(stage(id), 'awaiting_owner');
 });
@@ -114,12 +116,25 @@ test('partial stock: offers what is there and waitlists the rest', async () => {
   assert.equal(D.get(`SELECT qty FROM waitlist WHERE chat_id = ?`, id).qty, 8);
 });
 
-test('two buyers can never be promised the same units', async () => {
-  const a = newChat('A'), b = newChat('B');
+test('stock is reserved only when the deal closes; first to confirm gets the last units', async () => {
+  const a = newChat('A', 'A Traders'), b = newChat('B', 'B Traders');
   await Promise.all([send(a, 'need 4 Samsung Galaxy Watch6'), send(b, 'need 4 Samsung Galaxy Watch6')]); // stock 4
-  const stages = [stage(a), stage(b)].sort();
-  assert.deepEqual(stages, ['awaiting_owner', 'collecting']);
+  assert.deepEqual([stage(a), stage(b)], ['awaiting_owner', 'awaiting_owner']); // both quoted, nothing reserved
+  assert.equal(I.available('RJ-SW-024'), 4);
+  Q.approve(pendingApproval(a).id);
+  Q.approve(pendingApproval(b).id);
+  await send(a, 'yes');
+  await send(a, 'GSTIN 27AAAAA1111A1Z5, Shop 1, MG Road, Pune 411001');
+  assert.equal(stage(a), 'ordered');
+  assert.equal(I.reservedQty('RJ-SW-024'), 4);
   assert.equal(I.available('RJ-SW-024'), 0);
+  await send(b, 'yes');
+  await send(b, 'GSTIN 27BBBBB2222B1Z5, Shop 2, FC Road, Pune 411004');
+  assert.notEqual(stage(b), 'ordered');
+  const msgs = D.messages('buyer', b).filter((m) => m.sender === 'agent').slice(-2).map((m) => m.body).join('\n');
+  assert.match(msgs, /very sorry/i);
+  assert.match(msgs, /booked by another customer/);
+  assert.equal(I.reservedQty('RJ-SW-024'), 4); // still only A's reservation
 });
 
 test('approval gate: nothing is sent without the owner', async () => {
@@ -147,7 +162,24 @@ test('owner edit then approve sends the edited quote; buyer confirms; order crea
   await send(id, 'GSTIN 27ABCDE1234F1Z5, deliver to Shop 4, MG Road, Pune 411001');
   assert.equal(stage(id), 'ordered');
   assert.match(lastAgent(id).body, /Order confirmed/);
-  assert.equal(I.available('RJ-HP-001'), 28 - 10);
+  assert.equal(I.available('RJ-HP-001'), 28 - 10);        // reserved for this buyer
+  assert.equal(I.reservedQty('RJ-HP-001'), 10);
+  const order = D.get(`SELECT * FROM orders WHERE chat_id = ?`, id);
+  assert.equal(order.status, 'reserved');
+
+  // owner clicks "Mark sold" → the sale is written into the Stock List; Price List untouched
+  const priceBefore = fs.readFileSync(process.env.PRICE_FILE);
+  const res = await I.markSold(order.id);
+  assert.deepEqual(res.changes, [{ sku: 'RJ-HP-001', cell: 'H2', from: 72, to: 82 }]);
+  assert.ok(res.backup);
+  const ws = XLSX.read(fs.readFileSync(process.env.STOCK_FILE), { cellFormula: true }).Sheets['Stock List'];
+  assert.equal(ws.H2.v, 82);                 // Sales 72 → 82
+  assert.equal(ws.I2.v, 18);                 // Closing Stock 28 → 18 (formula kept)
+  assert.equal(ws.I2.f, 'F2+G2-H2');
+  assert.equal(I.reservedQty('RJ-HP-001'), 0);
+  assert.equal(I.available('RJ-HP-001'), 18); // not subtracted twice
+  assert.ok(fs.readFileSync(process.env.PRICE_FILE).equals(priceBefore), 'price list must never change');
+  await assert.rejects(() => I.markSold(order.id), /not reserved/);
   // returning buyer: remembered
   const buyer = D.getBuyer(D.getChat(id).buyer_id);
   assert.equal(buyer.gstin, '27ABCDE1234F1Z5');
@@ -200,16 +232,42 @@ test('negotiation: counter within limits needs owner approval', async () => {
   assert.equal(D.getChat(id).status, 'handoff');
 });
 
-test('quote expiry releases stock', async () => {
+test('quote expiry: quote closes, stock was never reserved', async () => {
   const id = newChat();
   await send(id, 'need 3 JBL Flip 6');
   Q.approve(pendingApproval(id).id);
-  assert.equal(I.heldQty('RJ-SP-042'), 3);
+  assert.equal(I.reservedQty('RJ-SP-042'), 0);
   clock.advance(25 * 3600_000);
   S.sweep();
   assert.equal(stage(id), 'expired');
-  assert.equal(I.heldQty('RJ-SP-042'), 0);
+  assert.equal(I.available('RJ-SP-042'), 7);
   clock.resetClock();
+});
+
+test('owner can cancel a reservation; no file changes', async () => {
+  const id = newChat('C', 'C Traders');
+  await send(id, 'need 2 Braun Series 3 shaver');
+  Q.approve(pendingApproval(id).id);
+  await send(id, 'yes');
+  await send(id, 'no GST, Shop 9, Camp, Pune 411001');
+  const order = D.get(`SELECT * FROM orders WHERE chat_id = ?`, id);
+  assert.equal(I.reservedQty('RJ-SH-034'), 2);
+  const stockBefore = fs.readFileSync(process.env.STOCK_FILE);
+  I.cancelReservation(order.id, 'buyer changed mind');
+  assert.equal(I.reservedQty('RJ-SH-034'), 0);
+  assert.ok(fs.readFileSync(process.env.STOCK_FILE).equals(stockBefore));
+});
+
+test('the price list can never be written', async () => {
+  const W = await import('../src/catalog/stockWriter.js');
+  await assert.rejects(() => W.recordSale([{ sku: 'RJ-EB-007', qty: 1 }], process.env.PRICE_FILE), /never writes to the Price List/);
+});
+
+test('respectful tone: no slang or disrespect in any reply', async () => {
+  const id = newChat('Rude', 'Rude Traders');
+  for (const m of ['oye price bhej', 'airdopes', '1', '10', 'too costly yaar', 'no', 'kya bakwas hai']) await send(id, m);
+  const replies = D.messages('buyer').filter((m) => m.sender === 'agent').map((m) => m.body).join('\n');
+  assert.doesNotMatch(replies, /\b(bhai|tu|tum|abe|oye|yaar|stupid|idiot|bakwas)\b/i);
 });
 
 test('talk to owner hands the chat over', async () => {

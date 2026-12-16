@@ -45,7 +45,8 @@ The stock and price lists are **not in this repository** (they contain unit cost
 | `data/rules.json` | Bulk slabs, negotiation steps, minimum margin, MOQ, timers, business name |
 
 - **Live:** the files are read again on every check. Save a change in Excel and the next message uses it. Before a quote is sent, Auto.Sales re-checks the price and stock. If anything changed, it asks you to review again.
-- **Never edited:** Auto.Sales does not write to your Excel files. Confirmed orders are subtracted from available stock until you enter them in your Stock List. Then tick **"Entered in stock list ✓"** in Inventory.
+- **Price List: never edited.** Auto.Sales only reads it.
+- **Stock List: only the Sales column, only when you say so.** When a deal closes, the stock is **Reserved** for that buyer (shown in Inventory). Click **Mark sold** and Auto.Sales adds the quantity to that product's **Sales** cell; your Closing Stock formula recalculates. A backup is saved in `data/backups/` first, and the update is cancelled if any other cell would change. **Cancel** frees a reservation without touching any file. Close the file in Excel before clicking Mark sold.
 - Column names are matched flexibly, so similar headers work too.
 
 ## How a sale flows
@@ -53,7 +54,7 @@ The stock and price lists are **not in this repository** (they contain unit cost
 1. **Smart intake.** Auto.Sales reads everything in the message (several products, quantities, GSTIN, address) and asks only for what is missing. For example, "Need 20 boAt Airdopes 141 and 5 JBL Go 3, send price" goes straight to a quote with no questions.
 2. **Product match.** Typos and short names are understood. If a name fits more than one product ("airdopes"), the buyer gets a numbered list to pick from.
 3. **Live stock.** If there is not enough, Auto.Sales offers the units in stock and puts the rest on the waitlist. If the product is out of stock, it suggests similar items or adds the buyer to the waitlist.
-4. **Stock is held** while the quote is open, so two buyers are never promised the same units.
+4. **Stock is reserved only when the deal closes.** Quotes don't hold stock; if two buyers want the last units, the first to confirm gets them and the other gets a polite apology with alternatives.
 5. **Pricing in code:** price excl. GST → bulk slab → your edits → extra discount → GST → round off.
 6. **Owner approval.** Nothing binding reaches the buyer until you approve it. You can edit any rate or the discount first.
 7. **Negotiation.** Counter-offers follow `negotiation.steps` (2% → 4% → 5%). They never go below cost + `minMarginOverCostPct`. Each counter needs your approval. A buyer who keeps pushing after the final offer is handed to you.
@@ -88,7 +89,7 @@ To let Gemini answer common questions, add facts to `business.facts` in `data/ru
 ## Commands
 
 ```powershell
-npm test       # 21 tests; Telegram/Razorpay/WhatsApp are simulated, your files are copied
+npm test       # 24 tests; Telegram/Razorpay/WhatsApp are simulated, your files are copied
 ```
 
 **Reset demo** in the top bar deletes all chats, quotes and orders. Your Excel files are not touched.

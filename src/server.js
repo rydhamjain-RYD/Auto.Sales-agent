@@ -10,7 +10,7 @@ import { listConnectors, configure, disconnect, testConnector, startConnectors, 
 import { handleBuyerMessage, resumeAgent, busy } from './flow/conversation.js';
 import { approve, edit, reject, quoteCardData, getQuote } from './flow/quotes.js';
 import { quotePdf } from './quotes/pdf.js';
-import { inventoryView } from './inventory.js';
+import { inventoryView, markSold, cancelReservation } from './inventory.js';
 import { catalog } from './catalog/files.js';
 import { matchProduct } from './catalog/match.js';
 import { aiStatus } from './agent/brain.js';
@@ -117,17 +117,24 @@ app.get('/api/inventory', wrap(() => {
   const cat = catalog();
   return {
     items: inventoryView().map((i) => ({ ...i, price: cat.bySku[i.sku]?.price || null })),
-    unsyncedOrders: all(`SELECT o.id, o.lines, o.created_at, b.company, b.name FROM orders o JOIN buyers b ON b.id = o.buyer_id WHERE o.status = 'confirmed' ORDER BY o.id`)
+    reservedOrders: all(`SELECT o.id, o.lines, o.created_at, b.company, b.name FROM orders o JOIN buyers b ON b.id = o.buyer_id WHERE o.status IN ('reserved', 'confirmed') ORDER BY o.id`)
+      .map((o) => ({ ...o, lines: JSON.parse(o.lines) })),
+    recentSold: all(`SELECT o.id, o.lines, o.sold_at, b.company, b.name FROM orders o JOIN buyers b ON b.id = o.buyer_id WHERE o.status = 'sold' ORDER BY o.sold_at DESC LIMIT 10`)
       .map((o) => ({ ...o, lines: JSON.parse(o.lines) })),
     waitlist: all(`SELECT w.*, b.company, b.name FROM waitlist w JOIN chats c ON c.id = w.chat_id JOIN buyers b ON b.id = c.buyer_id WHERE w.status = 'waiting'`),
     stale: cat.stale, errors: cat.errors,
   };
 }));
 
-app.post('/api/orders/:id/synced', wrap((req) => {
-  run(`UPDATE orders SET status = 'synced' WHERE id = ?`, Number(req.params.id));
-  audit('owner', 'order_synced', { orderId: Number(req.params.id) });
-  emit({ type: 'order_synced', orderId: Number(req.params.id) });
+// Owner: record a reserved order as sold → Auto.Sales adds it to the Sales column of the Stock List.
+app.post('/api/orders/:id/sold', wrap(async (req) => {
+  const res = await markSold(Number(req.params.id));
+  sweep();
+  return { ok: true, backup: res.backup, changes: res.changes };
+}));
+
+app.post('/api/orders/:id/cancel', wrap((req) => {
+  cancelReservation(Number(req.params.id), String(req.body?.reason || '').slice(0, 300));
   sweep();
   return { ok: true };
 }));

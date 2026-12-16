@@ -58,7 +58,7 @@ CREATE TABLE IF NOT EXISTS audit (
 
 let depth = 0;
 // columns added after v1
-for (const sql of ["ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'app'", 'ALTER TABLE buyers ADD COLUMN wa_id TEXT']) {
+for (const sql of ["ALTER TABLE chats ADD COLUMN source TEXT DEFAULT 'app'", 'ALTER TABLE buyers ADD COLUMN wa_id TEXT', 'ALTER TABLE orders ADD COLUMN sold_at INTEGER']) {
   try { db.exec(sql); } catch {}
 }
 
